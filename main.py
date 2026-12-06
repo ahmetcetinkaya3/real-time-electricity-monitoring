@@ -1,0 +1,1 @@
+print("EPİAŞ Electricity Monitoring Project Started")
