@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Credentials
+.env
+.env.*
+!.env.example
+*secret*
+*token*
+
+# Data files
+*.csv
+*.parquet
+*.jsonl
+
+# Generated visuals
+*.png
+*.jpg
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+
+# Logs
+*.log
+
+# EPİAŞ raw and processed data
+/data/raw/
+/data/processed/
+
+# Archived development scripts
+/archive/
