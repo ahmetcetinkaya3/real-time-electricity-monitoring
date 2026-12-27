@@ -1,4 +1,3 @@
-Markdown
 # Real-Time Electricity Monitoring & Anomaly Detection
 
 An end-to-end data pipeline that fetches electricity consumption, generation, and Market Clearing Price (PTF) data from the EPİAŞ Transparency Platform API, streams raw events to Apache Kafka, stores records in PostgreSQL, performs data quality checks and anomaly detection (v1/v2), and generates visualizations.
@@ -26,6 +25,7 @@ An end-to-end data pipeline that fetches electricity consumption, generation, an
     │   └── kafka_producer.py      # Kafka producer
     └── visualization/
         └── charts.py              # Plotting utilities
+```
 Prerequisites
 Python 3.10+
 
