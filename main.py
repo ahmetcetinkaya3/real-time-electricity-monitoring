@@ -6,7 +6,9 @@ from src.processing.data_pipeline import merge_energy_data
 import pandas as pd
 from src.analytics.anomaly_detection import detect_anomalies
 from src.visualization.charts import plot_consumption_anomalies
-
+from src.processing.database import save_energy_data, save_ptf_data, save_anomalies
+from datetime import datetime, timedelta, timezone
+from src.streaming.kafka_producer import EnergyKafkaProducer
 
 def main():
 
@@ -14,9 +16,14 @@ def main():
     client = EpiasClient()
     client.login()
 
-    # Test tarih aralığı
-    start_date = "2026-12-17T00:00:00+03:00"
-    end_date = "2026-12-17T23:59:59+03:00"
+    # Tarih aralığı
+    tr_timezone = timezone(timedelta(hours=3))
+
+    end_time = datetime.now(tr_timezone)
+    start_time = end_time - timedelta(days=3)
+
+    start_date = start_time.isoformat(timespec="seconds")
+    end_date = end_time.isoformat(timespec="seconds")
 
     # API verilerini çek
     consumption = client.get_consumption(
@@ -29,6 +36,32 @@ def main():
         end_date
     )
 
+    # Piyasa Takas Fiyatı verilerini çek
+    ptf = client.get_ptf(start_date, end_date)
+
+    print("PTF kayıt sayısı:", len(ptf))
+
+    # PTF verilerini PostgreSQL'e kaydet
+    save_ptf_data(ptf)
+
+    # EPİAŞ verilerini Kafka'ya gönder
+    kafka = EnergyKafkaProducer()
+
+    kafka.send_data(
+        "energy.raw.consumption",
+        consumption
+    )
+
+    kafka.send_data(
+        "energy.raw.generation",
+        generation
+    )
+
+    kafka.send_data(
+        "energy.raw.price",
+        ptf
+    )
+
     print("\n--- VERİ TOPLAMA ---")
     print("Tüketim kayıtları:", len(consumption))
     print("Üretim kayıtları:", len(generation))
@@ -38,6 +71,9 @@ def main():
         consumption,
         generation
     )
+
+    # Verileri PostgreSQL'e kaydet
+    save_energy_data(merged)
 
     # Veri kalitesi kontrolü
     quality_report = check_data_quality(merged)
@@ -87,8 +123,22 @@ def main():
 
     print("\nVeriler başarıyla kaydedildi.")
     
-    # 30 günlük geçmiş veriyle anomali analizi
-    historical_data = pd.read_csv("merged_30days.csv")
+    # Son 30 günlük veriyi PostgreSQL'den oku
+    from src.processing.database import get_connection
+
+    with get_connection() as conn:
+        historical_data = pd.read_sql_query(
+            """
+            SELECT
+                event_time AS date,
+                consumption_mwh
+            FROM energy_measurements
+            WHERE event_time >= NOW() - INTERVAL '30 days'
+              AND consumption_mwh IS NOT NULL
+            ORDER BY event_time
+            """,
+            conn
+        )
 
     v1 = detect_anomalies(
         historical_data,
@@ -99,6 +149,9 @@ def main():
         historical_data,
         model="v2"
     )
+    
+    # Anomali sonuçlarını PostgreSQL'e kaydet
+    save_anomalies(v2)
 
     print("\n--- ANOMALİ ANALİZİ ---")
     print("İncelenen kayıt:", len(historical_data))

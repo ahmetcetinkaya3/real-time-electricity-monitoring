@@ -1,5 +1,9 @@
 import requests
 from getpass import getpass
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 class EpiasClient:
@@ -17,8 +21,13 @@ class EpiasClient:
         self.session = requests.Session()
 
     def login(self):
-        username = input("EPİAŞ kullanıcı adı: ")
-        password = getpass("EPİAŞ şifre: ")
+        username = os.getenv("EPIAS_USERNAME")
+        password = os.getenv("EPIAS_PASSWORD")
+
+        if not username or not password:
+            raise RuntimeError(
+                "EPİAŞ giriş bilgileri .env dosyasında bulunamadı."
+            )
 
         response = self.session.post(
             self.LOGIN_URL,
@@ -103,6 +112,12 @@ class EpiasClient:
     def get_generation(self, start_date, end_date):
         return self.fetch_data(
             "/v1/generation/data/realtime-generation",
+            start_date,
+            end_date
+        )
+    def get_ptf(self, start_date, end_date):
+        return self.fetch_data(
+            "/v1/markets/dam/data/mcp",
             start_date,
             end_date
         )
